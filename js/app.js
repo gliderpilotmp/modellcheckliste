@@ -1,5 +1,7 @@
 'use strict';
 
+const APP_VERSION = '1.0.0';
+
 // ── Service Worker ──────────────────────────────────────────────────────────
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () =>
@@ -386,8 +388,9 @@ async function exportPDF() {
     // ── Footer
     doc.setFontSize(7);
     doc.setTextColor(170, 170, 170);
-    doc.text(`Erstellt: ${new Date().toLocaleString('de-AT')}`, M, H - 8);
-    doc.text('MFBO Erstflug-Checkliste', W - M, H - 8, { align: 'right' });
+    doc.text(`Erstellt: ${new Date().toLocaleString('de-AT')}`, M, H - 12);
+    doc.text('MFBO Erstflug-Checkliste', W - M, H - 12, { align: 'right' });
+    doc.text(`Autor: Martin Pirker  |  gliderpilotmp@gmail.com  |  Version ${APP_VERSION}`, M, H - 7);
 
     // ── Save
     const safe = modell.replace(/[^\wäöüÄÖÜß \-]/g, '_').replace(/\s+/g, '_');
