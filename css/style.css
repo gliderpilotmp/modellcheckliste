@@ -518,3 +518,21 @@ main {
   -webkit-tap-highlight-color: transparent;
 }
 .btn-ios-close:active { opacity: .8; }
+
+/* ── App Footer ── */
+.app-footer {
+  text-align: center;
+  padding: 18px 14px max(20px, env(safe-area-inset-bottom));
+  font-size: .78rem;
+  color: #90a4ae;
+  line-height: 1.8;
+}
+.app-footer a {
+  color: #90a4ae;
+  text-decoration: none;
+}
+.app-footer a:hover { text-decoration: underline; }
+.footer-sep {
+  margin: 0 5px;
+  opacity: .5;
+}

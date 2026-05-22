@@ -125,6 +125,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // iOS Install-Check mit kleiner Verzögerung (nach dem Rendern)
   if (!isStandalone() && isIOS()) checkIOSInstall();
+
+  // Versionsnummer in Footer schreiben
+  document.getElementById('appVersionLabel').textContent = `v${APP_VERSION}`;
 });
 
 function onFormChange() { updateProgress(); saveState(); }
