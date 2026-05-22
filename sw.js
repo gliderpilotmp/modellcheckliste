@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'mfbo-v2';
+const CACHE = 'mfbo-v3';
 const LOCAL = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const LOCAL = [
   './js/app.js',
   './manifest.json',
   './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
 ];
 
 self.addEventListener('install', e => {

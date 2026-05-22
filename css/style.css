@@ -516,8 +516,50 @@ main {
   color: var(--blue);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  margin-bottom: 8px;
 }
 .btn-ios-close:active { opacity: .8; }
+
+.btn-ios-never {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  background: transparent;
+  border: none;
+  font-size: .82rem;
+  font-family: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-ios-never:active { opacity: .6; }
+
+/* ── Floating Install Button ── */
+.install-fab {
+  position: fixed;
+  bottom: 88px;
+  right: 16px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  box-shadow: 0 4px 16px rgba(0,102,204,.4);
+  cursor: pointer;
+  z-index: 150;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .15s, box-shadow .15s;
+}
+.install-fab svg { width: 22px; height: 22px; }
+.install-fab.visible { display: flex; }
+.install-fab:active {
+  transform: scale(.93);
+  box-shadow: 0 2px 8px rgba(0,102,204,.35);
+}
 
 /* ── App Footer ── */
 .app-footer {

@@ -157,8 +157,19 @@
         <div class="ios-arrow">▼</div>
       </div>
       <button id="btnDismissIos" class="btn-ios-close">Schließen</button>
+      <button id="btnNeverIos"  class="btn-ios-never">Nicht mehr anzeigen</button>
     </div>
   </div>
+
+  <!-- Floating Install Button (sichtbar wenn nicht standalone) -->
+  <button id="installFab" class="install-fab" aria-label="App zum Startbildschirm hinzufügen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 2v13"/>
+      <path d="m8 11 4 4 4-4"/>
+      <path d="M2 17v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2"/>
+    </svg>
+  </button>
 
   <!-- jsPDF + autoTable via CDN (werden beim ersten Aufruf gecacht) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>

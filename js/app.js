@@ -51,7 +51,10 @@ let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   deferredInstall = e;
-  if (!isStandalone()) showInstallBanner();
+  if (!isStandalone()) {
+    showInstallBanner();
+    document.getElementById('installFab')?.classList.add('visible');
+  }
 });
 
 window.addEventListener('appinstalled', () => {
@@ -121,10 +124,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // iOS Install-Sheet
   document.getElementById('btnDismissIos').addEventListener('click', hideIOSBanner);
+  document.getElementById('btnNeverIos').addEventListener('click', dismissIOSForever);
   document.getElementById('iosBackdrop').addEventListener('click', hideIOSBanner);
 
   // iOS Install-Check mit kleiner Verzögerung (nach dem Rendern)
   if (!isStandalone() && isIOS()) checkIOSInstall();
+
+  // FAB einrichten
+  setupInstallFab();
 
   // Versionsnummer in Footer schreiben
   document.getElementById('appVersionLabel').textContent = `v${APP_VERSION}`;
@@ -311,9 +318,10 @@ function hideInstallBanner() {
 
 // ── iOS Install-Sheet ─────────────────────────────────────────────────────────
 function checkIOSInstall() {
-  const dismissed = localStorage.getItem('ios_dismissed');
-  // Erneut zeigen nach 7 Tagen
-  if (dismissed && Date.now() - parseInt(dismissed) < 7 * 86_400_000) return;
+  // Nie zeigen wenn bereits installiert oder permanent abgelehnt
+  if (localStorage.getItem('ios_never')) return;
+  // Einmal pro Session zeigen (sessionStorage wird beim Tab-Schließen geleert)
+  if (sessionStorage.getItem('ios_shown')) return;
   setTimeout(showIOSBanner, 1200);
 }
 
@@ -325,7 +333,38 @@ function showIOSBanner() {
 
 function hideIOSBanner() {
   document.getElementById('iosBanner').classList.remove('visible');
-  localStorage.setItem('ios_dismissed', Date.now().toString());
+  sessionStorage.setItem('ios_shown', '1'); // erst beim nächsten Tab-Öffnen wieder
+}
+
+function dismissIOSForever() {
+  document.getElementById('iosBanner').classList.remove('visible');
+  localStorage.setItem('ios_never', '1');
+}
+
+// ── Floating Install Button ───────────────────────────────────────────────────
+function setupInstallFab() {
+  const fab = document.getElementById('installFab');
+  if (isStandalone()) return; // bereits installiert → FAB ausblenden
+
+  fab.addEventListener('click', () => {
+    if (deferredInstall) {
+      // Android/Chrome: nativen Prompt auslösen
+      deferredInstall.prompt();
+      deferredInstall.userChoice.then(({ outcome }) => {
+        if (outcome === 'accepted') fab.classList.remove('visible');
+        deferredInstall = null;
+      });
+    } else if (isIOS()) {
+      showIOSBanner();
+    }
+  });
+
+  // FAB sofort zeigen auf iOS (kein beforeinstallprompt verfügbar)
+  if (isIOS() && !localStorage.getItem('ios_never')) {
+    fab.classList.add('visible');
+  }
+  // Auf Android/Desktop: FAB erscheint wenn beforeinstallprompt feuert
+  // (wird in dem Event-Listener gesetzt, s. unten)
 }
 
 // ── PDF Export ────────────────────────────────────────────────────────────────
