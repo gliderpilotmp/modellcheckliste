@@ -2,14 +2,77 @@
 
 const APP_VERSION = '1.0.0';
 
-// ── Service Worker ──────────────────────────────────────────────────────────
+// ── Service Worker & Update-Erkennung ────────────────────────────────────────
+// Flow: new SW installs but waits → app shows update banner → user confirms
+// → app sends SKIP_WAITING → SW activates → controllerchange → reload
+let swReg = null;
+
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () =>
-    navigator.serviceWorker.register('./sw.js').catch(() => {})
-  );
+  window.addEventListener('load', async () => {
+    try {
+      swReg = await navigator.serviceWorker.register('./sw.js');
+
+      // Auf Updates prüfen wenn App wieder sichtbar wird
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && swReg) swReg.update();
+      });
+
+      // Neuer SW gefunden → warten bis er "installed" ist
+      swReg.addEventListener('updatefound', () => {
+        const sw = swReg.installing;
+        sw.addEventListener('statechange', () => {
+          if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+            // Bestehende App läuft → neue Version wartet → Banner zeigen
+            showUpdateStrip();
+          }
+        });
+      });
+
+      // App neu geladen während ein SW bereits wartet (z.B. Tab war offen)
+      if (swReg.waiting && navigator.serviceWorker.controller) {
+        showUpdateStrip();
+      }
+
+      // Nach skipWaiting() ändert sich der Controller → Seite neu laden
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!reloading) { reloading = true; location.reload(); }
+      });
+
+    } catch (err) {
+      console.error('SW-Fehler:', err);
+    }
+  });
 }
 
-// ── Data ────────────────────────────────────────────────────────────────────
+// ── Install Prompt (Android / Chrome) ───────────────────────────────────────
+let deferredInstall = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  if (!isStandalone()) showInstallBanner();
+});
+
+window.addEventListener('appinstalled', () => {
+  hideInstallBanner();
+  showToast('App erfolgreich installiert!');
+  deferredInstall = null;
+});
+
+// ── Hilfsfunktionen für Geräte-Erkennung ────────────────────────────────────
+function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+         window.navigator.standalone === true;
+}
+
+function isIOS() {
+  // iPhone/iPad/iPod, incl. iPadOS (platform=MacIntel + touch)
+  return /iP(hone|od|ad)/i.test(navigator.userAgent) ||
+         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+// ── Checklist-Daten ──────────────────────────────────────────────────────────
 const ITEMS = [
   { id: 'i1', text: 'Registrierungsnummer des Betreibers ist am UA angebracht.' },
   { id: 'i2', text: 'Betriebsanweisungen bzw. Handbücher sind vorhanden.' },
@@ -21,11 +84,10 @@ const ITEMS = [
   { id: 'i8', text: 'Die Sende- und Empfangsanlagen entsprechen den gesetzlichen Bestimmungen.' },
 ];
 
-// ── Globals ─────────────────────────────────────────────────────────────────
+// ── Globals ──────────────────────────────────────────────────────────────────
 let sigCanvas, sigCtx, drawing = false, lx = 0, ly = 0;
-let deferredInstall = null;
 
-// ── Init ────────────────────────────────────────────────────────────────────
+// ── DOMContentLoaded ─────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   buildChecklist();
   initSignature();
@@ -33,33 +95,41 @@ document.addEventListener('DOMContentLoaded', () => {
   loadState();
   updateProgress();
 
-  document.getElementById('form').addEventListener('input', onFormChange);
+  document.getElementById('form').addEventListener('input',  onFormChange);
   document.getElementById('form').addEventListener('change', onFormChange);
   document.getElementById('clearSig').addEventListener('click', clearSig);
   document.getElementById('exportBtn').addEventListener('click', exportPDF);
   document.getElementById('resetBtn').addEventListener('click', resetForm);
 
-  // PWA install prompt
-  window.addEventListener('beforeinstallprompt', e => {
-    e.preventDefault();
-    deferredInstall = e;
-    document.getElementById('installBanner').classList.add('visible');
+  // Update-Banner
+  document.getElementById('btnUpdate').addEventListener('click', () => {
+    if (swReg?.waiting) swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
   });
+  document.getElementById('btnDismissUpdate').addEventListener('click', () => {
+    document.getElementById('updateStrip').classList.remove('visible');
+  });
+
+  // Android/Desktop Install-Banner
   document.getElementById('btnInstall').addEventListener('click', async () => {
     if (!deferredInstall) return;
     deferredInstall.prompt();
     const { outcome } = await deferredInstall.userChoice;
-    if (outcome === 'accepted') document.getElementById('installBanner').classList.remove('visible');
+    if (outcome === 'accepted') hideInstallBanner();
     deferredInstall = null;
   });
-  document.getElementById('btnDismiss').addEventListener('click', () => {
-    document.getElementById('installBanner').classList.remove('visible');
-  });
+  document.getElementById('btnDismiss').addEventListener('click', hideInstallBanner);
+
+  // iOS Install-Sheet
+  document.getElementById('btnDismissIos').addEventListener('click', hideIOSBanner);
+  document.getElementById('iosBackdrop').addEventListener('click', hideIOSBanner);
+
+  // iOS Install-Check mit kleiner Verzögerung (nach dem Rendern)
+  if (!isStandalone() && isIOS()) checkIOSInstall();
 });
 
 function onFormChange() { updateProgress(); saveState(); }
 
-// ── Build checklist ──────────────────────────────────────────────────────────
+// ── Checklist aufbauen ───────────────────────────────────────────────────────
 function buildChecklist() {
   const container = document.getElementById('checklistItems');
   ITEMS.forEach((item, idx) => {
@@ -89,13 +159,13 @@ function buildChecklist() {
   });
 }
 
-// ── Date ────────────────────────────────────────────────────────────────────
+// ── Datum ────────────────────────────────────────────────────────────────────
 function setTodayDate() {
   const el = document.getElementById('datum');
   if (!el.value) el.value = new Date().toISOString().slice(0, 10);
 }
 
-// ── Progress ─────────────────────────────────────────────────────────────────
+// ── Fortschritt ──────────────────────────────────────────────────────────────
 function updateProgress() {
   const done = ITEMS.filter(item =>
     document.querySelector(`input[name="${item.id}"]:checked`)
@@ -105,7 +175,7 @@ function updateProgress() {
   document.getElementById('progressLabel').textContent = `${done} / ${ITEMS.length}`;
 }
 
-// ── Signature ────────────────────────────────────────────────────────────────
+// ── Unterschrift ─────────────────────────────────────────────────────────────
 function initSignature() {
   sigCanvas = document.getElementById('sigCanvas');
   sigCtx = sigCanvas.getContext('2d');
@@ -168,7 +238,7 @@ function sigIsBlank() {
   return true;
 }
 
-// ── State persistence ────────────────────────────────────────────────────────
+// ── Zustand speichern (localStorage) ─────────────────────────────────────────
 function saveState() {
   try {
     const s = {};
@@ -204,7 +274,7 @@ function loadState() {
   } catch (_) {}
 }
 
-// ── Reset ────────────────────────────────────────────────────────────────────
+// ── Formular zurücksetzen ─────────────────────────────────────────────────────
 function resetForm() {
   if (!confirm('Formular wirklich zurücksetzen? Alle Eingaben gehen verloren.')) return;
   document.getElementById('form').reset();
@@ -215,7 +285,7 @@ function resetForm() {
   showToast('Formular zurückgesetzt');
 }
 
-// ── Toast ────────────────────────────────────────────────────────────────────
+// ── Toast ─────────────────────────────────────────────────────────────────────
 function showToast(msg, ms = 3200) {
   const t = document.getElementById('toast');
   t.textContent = msg;
@@ -223,7 +293,39 @@ function showToast(msg, ms = 3200) {
   setTimeout(() => t.classList.remove('show'), ms);
 }
 
-// ── PDF Export ───────────────────────────────────────────────────────────────
+// ── Update-Banner ─────────────────────────────────────────────────────────────
+function showUpdateStrip() {
+  document.getElementById('updateStrip').classList.add('visible');
+}
+
+// ── Android/Desktop Install-Banner ───────────────────────────────────────────
+function showInstallBanner() {
+  document.getElementById('installBanner').classList.add('visible');
+}
+function hideInstallBanner() {
+  document.getElementById('installBanner').classList.remove('visible');
+}
+
+// ── iOS Install-Sheet ─────────────────────────────────────────────────────────
+function checkIOSInstall() {
+  const dismissed = localStorage.getItem('ios_dismissed');
+  // Erneut zeigen nach 7 Tagen
+  if (dismissed && Date.now() - parseInt(dismissed) < 7 * 86_400_000) return;
+  setTimeout(showIOSBanner, 1200);
+}
+
+function showIOSBanner() {
+  const el = document.getElementById('iosBanner');
+  el.classList.add('visible');
+  el.removeAttribute('aria-hidden');
+}
+
+function hideIOSBanner() {
+  document.getElementById('iosBanner').classList.remove('visible');
+  localStorage.setItem('ios_dismissed', Date.now().toString());
+}
+
+// ── PDF Export ────────────────────────────────────────────────────────────────
 async function exportPDF() {
   const modell = document.getElementById('modellname').value.trim();
   if (!modell) {
@@ -262,7 +364,7 @@ async function exportPDF() {
     doc.setTextColor(180, 210, 255);
     doc.text('Diese Checkliste ist für jedes Modell vor der Erstinbetriebnahme anzulegen. Veränderungen sind im Feld zu dokumentieren.', M, 30);
 
-    // ── Info table
+    // ── Info-Tabelle
     const betreiber  = document.getElementById('betreiber').value;
     const regNr      = document.getElementById('registriernummer').value;
     const hersteller = document.getElementById('hersteller').value;
@@ -285,18 +387,18 @@ async function exportPDF() {
         1: { cellWidth: CW - 44 },
       },
       body: [
-        ['Betreiber',          betreiber],
-        ['Registriernummer',   regNr],
-        ['Modellname',         modell],
-        ['Hersteller',         hersteller],
-        ['Anmerkungen',        anm],
-        ['Datum',              datum],
+        ['Betreiber',        betreiber],
+        ['Registriernummer', regNr],
+        ['Modellname',       modell],
+        ['Hersteller',       hersteller],
+        ['Anmerkungen',      anm],
+        ['Datum',            datum],
       ],
     });
 
     let y = doc.lastAutoTable.finalY + 7;
 
-    // ── Checklist table
+    // ── Prüfliste
     const rows = ITEMS.map((item, i) => {
       const checked = document.querySelector(`input[name="${item.id}"]:checked`);
       const bem = document.querySelector(`input[name="${item.id}_bem"]`).value;
@@ -339,27 +441,27 @@ async function exportPDF() {
       },
       willDrawCell(data) {
         if (data.section !== 'body') return;
-        const v = String(data.cell.raw);
+        const v  = String(data.cell.raw);
         const ci = data.column.index;
         if (ci === 1 && v === 'J') {
-          data.cell.styles.fillColor = [200, 230, 201];
-          data.cell.styles.textColor = [27, 94, 32];
-          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fillColor  = [200, 230, 201];
+          data.cell.styles.textColor  = [27, 94, 32];
+          data.cell.styles.fontStyle  = 'bold';
         } else if (ci === 2 && v === 'N') {
-          data.cell.styles.fillColor = [255, 205, 210];
-          data.cell.styles.textColor = [183, 28, 28];
-          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fillColor  = [255, 205, 210];
+          data.cell.styles.textColor  = [183, 28, 28];
+          data.cell.styles.fontStyle  = 'bold';
         } else if (ci === 3 && v === 'NA') {
-          data.cell.styles.fillColor = [236, 239, 241];
-          data.cell.styles.textColor = [55, 71, 79];
-          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fillColor  = [236, 239, 241];
+          data.cell.styles.textColor  = [55, 71, 79];
+          data.cell.styles.fontStyle  = 'bold';
         }
       },
     });
 
     y = doc.lastAutoTable.finalY + 9;
 
-    // ── Signature
+    // ── Unterschrift
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(30, 30, 30);
@@ -367,8 +469,7 @@ async function exportPDF() {
     y += 3;
 
     if (!sigIsBlank()) {
-      const imgData = sigCanvas.toDataURL('image/png');
-      doc.addImage(imgData, 'PNG', M, y, 82, 28);
+      doc.addImage(sigCanvas.toDataURL('image/png'), 'PNG', M, y, 82, 28);
       doc.setDrawColor(100, 100, 100);
       doc.line(M, y + 30, M + 100, y + 30);
       y += 35;
@@ -378,21 +479,21 @@ async function exportPDF() {
       y += 26;
     }
 
-    // ── Legend
+    // ── Legende
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(110, 110, 110);
     doc.text('Legende:  J = JA – in Ordnung  |  N = NEIN – nicht in Ordnung, keine Starterlaubnis  |  NA = Nicht anwendbar', M, y);
     doc.text('MTOM = Maximum Take-off Mass (maximale Abflugmasse)', M, y + 4.5);
 
-    // ── Footer
+    // ── Fußzeile
     doc.setFontSize(7);
     doc.setTextColor(170, 170, 170);
     doc.text(`Erstellt: ${new Date().toLocaleString('de-AT')}`, M, H - 12);
     doc.text('MFBO Erstflug-Checkliste', W - M, H - 12, { align: 'right' });
     doc.text(`Autor: Martin Pirker  |  gliderpilotmp@gmail.com  |  Version ${APP_VERSION}`, M, H - 7);
 
-    // ── Save
+    // ── Speichern
     const safe = modell.replace(/[^\wäöüÄÖÜß \-]/g, '_').replace(/\s+/g, '_');
     doc.save(`${safe}.pdf`);
     showToast(`✓  ${safe}.pdf gespeichert`);

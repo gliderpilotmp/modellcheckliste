@@ -19,17 +19,30 @@
 <body>
 
   <header class="app-header">
-    <h1>Erstflug-Checkliste</h1>
-    <p>UAS gemäß Art. 16 VO (EU) 2019/947</p>
+    <div class="header-main">
+      <h1>Erstflug-Checkliste</h1>
+      <p>UAS gemäß Art. 16 VO (EU) 2019/947</p>
+    </div>
+    <!-- Update-Streifen: erscheint wenn neue Version verfügbar -->
+    <div id="updateStrip" class="update-strip">
+      <svg class="update-spin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      <span class="update-msg">Neue Version verfügbar</span>
+      <button id="btnUpdate" class="btn-update">Aktualisieren</button>
+      <button id="btnDismissUpdate" class="btn-update-close" aria-label="Später">✕</button>
+    </div>
   </header>
 
   <main>
 
-    <!-- Install Banner (shown only when PWA-installable) -->
-    <div id="installBanner">
-      <p>App zum Homescreen hinzufügen für Offline-Nutzung</p>
-      <button class="btn-install" id="btnInstall">Installieren</button>
-      <button class="btn-dismiss" id="btnDismiss" aria-label="Schließen">✕</button>
+    <!-- Android/Desktop: Installations-Banner -->
+    <div id="installBanner" class="install-banner">
+      <img src="icons/icon.svg" class="install-banner-icon" alt="">
+      <div class="install-banner-text">
+        <strong>App installieren</strong>
+        <span>Offline-Zugriff &amp; Homescreen-Symbol</span>
+      </div>
+      <button id="btnInstall" class="btn-install">Installieren</button>
+      <button id="btnDismiss" class="btn-banner-dismiss" aria-label="Schließen">✕</button>
     </div>
 
     <form id="form" novalidate autocomplete="off">
@@ -110,6 +123,34 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- iOS Install Bottom Sheet -->
+  <div id="iosBanner" class="ios-wrap" role="dialog" aria-modal="true" aria-label="App installieren">
+    <div class="ios-backdrop" id="iosBackdrop"></div>
+    <div class="ios-sheet">
+      <div class="ios-handle"></div>
+      <img src="icons/icon.svg" class="ios-appicon" alt="Checkliste App">
+      <h2 class="ios-title">App installieren</h2>
+      <p class="ios-sub">Zum Homescreen hinzufügen für schnellen Zugriff und Offline-Nutzung</p>
+      <ol class="ios-steps">
+        <li>
+          Tippe auf das <strong>Teilen-Symbol</strong>
+          <svg class="share-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+            <polyline points="16 6 12 2 8 6"/>
+            <line x1="12" y1="2" x2="12" y2="15"/>
+          </svg>
+          in der Safari-Leiste
+        </li>
+        <li>Wähle <strong>„Zum Home-Bildschirm"</strong></li>
+        <li>Bestätige mit <strong>„Hinzufügen"</strong></li>
+      </ol>
+      <div class="ios-arrow-row">
+        <div class="ios-arrow">▼</div>
+      </div>
+      <button id="btnDismissIos" class="btn-ios-close">Schließen</button>
+    </div>
+  </div>
 
   <!-- jsPDF + autoTable via CDN (werden beim ersten Aufruf gecacht) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>

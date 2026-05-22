@@ -35,15 +35,124 @@ body {
   top: 0;
   z-index: 200;
   box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  overflow: hidden;
 }
-.app-header h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: .01em; }
-.app-header p  { font-size: .78rem; opacity: .82; margin-top: 2px; }
+.header-main h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: .01em; }
+.header-main p  { font-size: .78rem; opacity: .82; margin-top: 2px; }
+
+/* ── Update strip (inside sticky header) ── */
+.update-strip {
+  display: none;
+  align-items: center;
+  gap: 9px;
+  background: #e65100;
+  margin: 12px -18px -14px;
+  padding: 9px 18px;
+  font-size: .84rem;
+  font-weight: 600;
+  color: #fff;
+}
+.update-strip.visible { display: flex; }
+
+.update-spin-icon {
+  width: 17px; height: 17px;
+  flex-shrink: 0;
+  animation: spin 1.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.update-msg { flex: 1; }
+
+.btn-update {
+  padding: 5px 13px;
+  background: #fff;
+  color: #e65100;
+  border: none;
+  border-radius: 6px;
+  font-size: .82rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-update:active { opacity: .85; }
+
+.btn-update-close {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,.75);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 2px 4px;
+  flex-shrink: 0;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
 
 /* ── Main ── */
 main {
   padding: 14px 14px 96px;
   max-width: 640px;
   margin: 0 auto;
+}
+
+/* ── Android/Desktop Install Banner ── */
+.install-banner {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border: 1.5px solid #b3d1f5;
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.install-banner.visible { display: flex; }
+
+.install-banner-icon {
+  width: 42px; height: 42px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(0,0,0,.15);
+}
+.install-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+.install-banner-text strong {
+  display: block;
+  font-size: .95rem;
+  color: var(--text);
+}
+.install-banner-text span {
+  font-size: .8rem;
+  color: var(--muted);
+}
+.btn-install {
+  padding: 8px 14px;
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: .88rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-install:active { opacity: .85; }
+.btn-banner-dismiss {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 4px;
+  flex-shrink: 0;
+  line-height: 1;
 }
 
 /* ── Cards / Sections ── */
@@ -127,7 +236,7 @@ main {
   font-size: .78rem;
   color: var(--muted);
   white-space: nowrap;
-  min-width: 90px;
+  min-width: 38px;
   text-align: right;
 }
 
@@ -164,8 +273,7 @@ main {
 .jnna-btn input[type=radio] {
   position: absolute;
   opacity: 0;
-  width: 0;
-  height: 0;
+  width: 0; height: 0;
   pointer-events: none;
 }
 .jnna-btn label {
@@ -186,17 +294,13 @@ main {
 }
 .jnna-btn label:active { transform: scale(.95); }
 
-/* J — green */
-.jnna-btn.j label { color: var(--green); border-color: var(--green); }
-.jnna-btn.j input:checked ~ label { background: var(--green); color: #fff; }
+.jnna-btn.j  label { color: var(--green); border-color: var(--green); }
+.jnna-btn.n  label { color: var(--red);   border-color: var(--red);   }
+.jnna-btn.na label { color: var(--gray);  border-color: var(--gray);  }
 
-/* N — red */
-.jnna-btn.n label { color: var(--red); border-color: var(--red); }
-.jnna-btn.n input:checked ~ label { background: var(--red); color: #fff; }
-
-/* NA — gray */
-.jnna-btn.na label { color: var(--gray); border-color: var(--gray); }
-.jnna-btn.na input:checked ~ label { background: var(--gray); color: #fff; }
+.jnna-btn.j  input:checked ~ label { background: var(--green); color: #fff; }
+.jnna-btn.n  input:checked ~ label { background: var(--red);   color: #fff; }
+.jnna-btn.na input:checked ~ label { background: var(--gray);  color: #fff; }
 
 /* Bemerkung */
 .bemerkung {
@@ -245,6 +349,7 @@ main {
   background: #fff;
   color: var(--muted);
   font-size: .88rem;
+  font-family: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -271,7 +376,7 @@ main {
   -webkit-tap-highlight-color: transparent;
   letter-spacing: .02em;
 }
-.btn-export:active { transform: scale(.98); opacity: .92; }
+.btn-export:active  { transform: scale(.98); opacity: .92; }
 .btn-export:disabled { background: #90a4b4; box-shadow: none; cursor: default; }
 
 .btn-reset {
@@ -309,35 +414,107 @@ main {
 }
 .toast.show { transform: translateX(-50%) translateY(0); }
 
-/* ── Install Banner ── */
-#installBanner {
+/* ── iOS Install Bottom Sheet ── */
+.ios-wrap {
   display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+}
+.ios-wrap.visible { display: block; }
+
+.ios-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,.45);
+}
+.ios-sheet {
+  position: absolute;
+  bottom: 0;
+  left: 0; right: 0;
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+  padding: 12px 24px max(28px, env(safe-area-inset-bottom));
+  text-align: center;
+  transform: translateY(100%);
+  transition: transform .35s cubic-bezier(.34,1.05,.64,1);
+}
+.ios-wrap.visible .ios-sheet { transform: translateY(0); }
+
+.ios-handle {
+  width: 36px; height: 4px;
+  background: #ddd;
+  border-radius: 2px;
+  margin: 0 auto 18px;
+}
+.ios-appicon {
+  width: 68px; height: 68px;
+  border-radius: 16px;
   margin-bottom: 14px;
-  background: #e3f0ff;
-  border: 1.5px solid #b3d1f5;
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  align-items: center;
-  gap: 10px;
+  box-shadow: 0 3px 12px rgba(0,0,0,.18);
 }
-#installBanner.visible { display: flex; }
-#installBanner p { flex: 1; font-size: .88rem; color: var(--blue-dk); }
-.btn-install {
-  padding: 7px 14px;
-  background: var(--blue);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
+.ios-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+.ios-sub {
   font-size: .88rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.btn-dismiss {
-  padding: 6px 10px;
-  background: transparent;
-  border: none;
   color: var(--muted);
-  font-size: 1rem;
-  cursor: pointer;
-  line-height: 1;
+  margin-bottom: 20px;
+  line-height: 1.45;
 }
+.ios-steps {
+  text-align: left;
+  padding-left: 22px;
+  margin-bottom: 6px;
+}
+.ios-steps li {
+  font-size: .95rem;
+  margin-bottom: 11px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.ios-steps li strong { color: var(--blue-dk); }
+
+.share-svg {
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px; height: 18px;
+  color: var(--blue);
+  margin: 0 2px;
+  position: relative;
+  top: -1px;
+}
+
+.ios-arrow-row {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 18px;
+}
+.ios-arrow {
+  font-size: 1.6rem;
+  color: var(--blue);
+  animation: bounce 1.1s ease-in-out infinite;
+}
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(7px); }
+}
+
+.btn-ios-close {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  background: var(--bg);
+  border: none;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--blue);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-ios-close:active { opacity: .8; }

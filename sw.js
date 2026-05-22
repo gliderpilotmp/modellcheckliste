@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'mfbo-v1';
+const CACHE = 'mfbo-v2';
 const LOCAL = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const LOCAL = [
 ];
 
 self.addEventListener('install', e => {
-  self.skipWaiting();
+  // Do NOT call skipWaiting() here — the app controls when to activate
+  // so the user gets a proper "update available" notification.
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(LOCAL)));
 });
 
@@ -23,9 +24,13 @@ self.addEventListener('activate', e => {
   );
 });
 
+// App sends SKIP_WAITING when the user confirms the update
+self.addEventListener('message', e => {
+  if (e.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  // Network-first for CDN scripts, cache-first for local assets
   if (url.origin !== self.location.origin) {
     e.respondWith(
       fetch(e.request)
